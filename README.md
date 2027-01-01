@@ -38,7 +38,7 @@ Change one line (`base_url`) in any OpenAI or Anthropic SDK. Your code stays the
 
 | Scenario | Result |
 |---|---|
-| Mixed 50-request agent workload | **61.81% lower spend**<br/>$0.3500 → $0.1337 |
+| Mixed 50-request agent workload | **61.8% lower spend**<br/>$0.3500 → $0.1337 |
 | Runaway agent loop, 50 requests | **90% burn prevented**<br/>$0.3500 → $0.0350 |
 
 - In the loop scenario, 5 requests go through and 45 are blocked with HTTP 429.
@@ -60,7 +60,7 @@ Create a free account at [rkgateway.dev](https://rkgateway.dev), connect your ow
 ```python
 from openai import OpenAI
 
-client = OpenAI(base_url="https://api.rkgateway.dev/v1", api_key="rk-...your virtual key...")
+client = OpenAI(base_url="https://api.rkgateway.dev/v1", api_key="rk-your-virtual-key")
 resp = client.chat.completions.create(
     model="rk-auto",
     messages=[{"role": "user", "content": "What is the weather today?"}],
@@ -83,9 +83,12 @@ Responses include `X-RK-Routed-Model`, `X-RK-Cost-USD` and `X-RK-Saved-USD` head
 
 ```bash
 export ANTHROPIC_BASE_URL=https://api.rkgateway.dev
-export ANTHROPIC_API_KEY=rk-...your virtual key...
+export ANTHROPIC_API_KEY=rk-your-virtual-key
+export ANTHROPIC_MODEL=rk-auto   # lets RK Gateway pick the model per request
 claude
 ```
+
+Claude Code streams every turn, so its requests go through routing, Loop Guard and budgets but skip the response cache.
 
 <details>
 <summary><b>Cursor, Cline, Roo Code, OpenHands, LangChain, CrewAI, n8n</b></summary>
@@ -100,7 +103,7 @@ claude
 
 ```bash
 export LLM_BASE_URL=https://api.rkgateway.dev/v1
-export LLM_API_KEY=rk-...your virtual key...
+export LLM_API_KEY=rk-your-virtual-key
 export LLM_MODEL=openai/rk-auto
 ```
 
@@ -108,14 +111,14 @@ export LLM_MODEL=openai/rk-auto
 
 ```python
 from langchain_openai import ChatOpenAI
-llm = ChatOpenAI(model="rk-auto", base_url="https://api.rkgateway.dev/v1", api_key="rk-...your virtual key...")
+llm = ChatOpenAI(model="rk-auto", base_url="https://api.rkgateway.dev/v1", api_key="rk-your-virtual-key")
 ```
 
 **CrewAI**
 
 ```python
 from crewai import LLM
-llm = LLM(model="openai/auto", base_url="https://api.rkgateway.dev/v1", api_key="rk-...your virtual key...")
+llm = LLM(model="openai/auto", base_url="https://api.rkgateway.dev/v1", api_key="rk-your-virtual-key")
 ```
 
 **n8n:** Credentials, OpenAI. Base URL `https://api.rkgateway.dev/v1`, API Key `rk-...`, model `rk-auto` in the OpenAI Chat Model node.
@@ -167,14 +170,14 @@ docker run -d --name rk-dashboard -p 3000:3000 ghcr.io/reikappel/rk-gateway-dash
 - **Smart routing (`rk-auto`).** Simple prompts go to fast, cheap models. Code and complex reasoning stay on frontier models. OpenAI, Anthropic and xAI.
 - **Agent Loop Guard.** Repeated prompts from a stuck agent are blocked with HTTP 429 before they burn budget.
 - **Hard per-key USD budgets.** Monthly caps, enforced with `402 budget_exceeded`.
-- **Response cache.** Exact-match cache. A cache hit costs $0.
+- **Response cache.** Exact-match cache for non-streaming requests. A cache hit costs $0.
 
 **Reliability**
 - **Provider failover chains.** Primary, then up to two fallbacks on 429, 5xx and network errors. Streaming included.
 - **Per-key limits.** RPM limits and model allowlists for every virtual key.
 
 **Security**
-- **PII and secrets guard.** Redacts or blocks API keys, tokens and personal data before a request leaves.
+- **PII and secrets guard.** Redacts or blocks API keys, tokens, passwords in connection URLs, .env style secrets and personal data before a request leaves. Git remotes such as `git@github.com:owner/repo.git` are left alone.
 - **Prompt injection guard.** Warn or block mode, with custom patterns per organization.
 - **Teams.** Role-based access, multi-org workspaces and audit logs.
 
@@ -197,8 +200,8 @@ docker run -d --name rk-dashboard -p 3000:3000 ghcr.io/reikappel/rk-gateway-dash
 
 | Plan | Price | For |
 |---|---|---|
-| **Pro** | $49 / month | Commercial license, unlimited virtual keys, up to 3 production nodes, email support |
-| **Team** | $199 / month | Everything in Pro, up to 10 developers or services, multi-org isolation, per-key request logs |
+| **Pro** | $49 / month | Commercial license, up to 3 production nodes, no virtual key cap when self-hosted, RK Gateway Cloud Pro (1M requests/month, 25 virtual keys), email support |
+| **Team** | $199 / month | Everything in Pro, up to 10 developers or services, multi-org workspaces and audit export, RK Gateway Cloud Team (10M requests/month, 100 virtual keys) |
 
 Paddle is the Merchant of Record. Cancel anytime, with a full refund within 14 days.
 Full plan details: [rkgateway.dev/pricing](https://rkgateway.dev/pricing)
