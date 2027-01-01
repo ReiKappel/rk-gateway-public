@@ -53,7 +53,7 @@ git clone https://github.com/ReiKappel/rk-gateway-bench && cd rk-gateway-bench &
 
 ## Quickstart
 
-Get a virtual key (`rk-...`) in your account at [rkgateway.dev](https://rkgateway.dev), then point your client at the API.
+Create a free account at [rkgateway.dev](https://rkgateway.dev), connect your own OpenAI, Anthropic or OpenRouter key under **Providers & Billing**, create a virtual key (`rk-...`), then point your client at the API. RK Gateway Cloud always sends requests with your own provider key.
 
 **OpenAI Python SDK**
 
@@ -121,6 +121,43 @@ llm = LLM(model="openai/auto", base_url="https://api.rkgateway.dev/v1", api_key=
 **n8n:** Credentials, OpenAI. Base URL `https://api.rkgateway.dev/v1`, API Key `rk-...`, model `rk-auto` in the OpenAI Chat Model node.
 
 </details>
+
+<br/>
+
+## Self-host with Docker
+
+The self-hosted edition ships as a public Docker image. Run it on your own server, and your traffic only goes to the providers you configure.
+
+```bash
+docker run -d --name rk-gateway -p 8000:8000 \
+  -e RK_GATEWAY_ADMIN_KEY=change-me \
+  -e UPSTREAM_API_KEY=sk-or-your-provider-key \
+  -v rk-gateway-data:/data \
+  ghcr.io/reikappel/rk-gateway:latest
+
+curl -s http://localhost:8000/health
+```
+
+Create a virtual key for your agent, then use `http://localhost:8000/v1` as the base URL:
+
+```bash
+curl -s -X POST http://localhost:8000/admin/keys \
+  -H "X-Admin-Key: change-me" -H "Content-Type: application/json" \
+  -d '{"name": "my-agent"}'
+```
+
+Optional dashboard on `http://localhost:3000`:
+
+```bash
+docker run -d --name rk-dashboard -p 3000:3000 ghcr.io/reikappel/rk-gateway-dashboard:latest
+```
+
+| Variable | What it does |
+|---|---|
+| `RK_GATEWAY_ADMIN_KEY` | Admin key for the dashboard and the admin API. Pick a long random value. |
+| `UPSTREAM_API_KEY` | Your OpenRouter key (default upstream). Or set `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `XAI_API_KEY`, `DEEPSEEK_API_KEY`. |
+| `UPSTREAM_BASE_URL` | Any OpenAI-compatible endpoint. Default `https://openrouter.ai/api/v1`. |
+| `RK_LICENSE_KEY` | Your Pro or Team license key from the purchase email. |
 
 <br/>
 
