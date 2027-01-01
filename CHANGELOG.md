@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.9.2 (2027-01-01)
+
+- **Sign up.** Registering with an email that already has an account now offers a "Sign in instead?" link that opens the sign-in form with the email filled in.
+
 ## 1.9.1 (2027-01-01)
 
 - **Pro license and organizations.** A Pro license key now unlocks multi-organization workspaces for up to 5 organizations on your own servers. Team keeps up to 100 organizations and audit log export. Self-Hosted Free is unchanged.
