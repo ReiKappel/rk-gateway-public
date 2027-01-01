@@ -1,0 +1,42 @@
+name: Bug report
+description: Something in RK Gateway does not work as documented.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report. For security issues, email reikappel@gmail.com instead of opening an issue.
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Output of `curl -s http://localhost:8000/health`, or "Cloud".
+    validations:
+      required: true
+  - type: dropdown
+    id: deployment
+    attributes:
+      label: Deployment
+      options:
+        - Self-hosted Docker
+        - RK Gateway Cloud
+    validations:
+      required: true
+  - type: input
+    id: client
+    attributes:
+      label: Client
+      description: For example Claude Code, Cursor, OpenAI SDK, Anthropic SDK, curl.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: Steps to reproduce, what you expected and what you got. Remove keys and secrets.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Response or logs
+      description: Status code, error code and the relevant X-RK-* headers or log lines.
+      render: text

@@ -4,17 +4,25 @@
 
 # RK Gateway
 
-**AI gateway and control plane for coding agents.**<br/>
-Smart routing, Agent Loop Guard and hard USD caps behind one base URL.
+**Stop runaway coding agents and cut LLM spend by 61.8%.**<br/>
+A self-hosted AI gateway with smart routing, Agent Loop Guard, hard USD budgets and a PII guard behind one base URL.
 
-[![Website](https://img.shields.io/badge/website-rkgateway.dev-10b981)](https://rkgateway.dev)
+[![Version](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fapi.rkgateway.dev%2Fhealth&query=%24.version&prefix=v&label=version&color=10b981)](CHANGELOG.md)
+[![License: ELv2](https://img.shields.io/badge/license-Elastic%202.0-27272a)](LICENSE)
+[![Quickstart check](https://github.com/ReiKappel/rk-gateway-public/actions/workflows/quickstart.yml/badge.svg)](https://github.com/ReiKappel/rk-gateway-public/actions/workflows/quickstart.yml)
 [![API](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fapi.rkgateway.dev%2Fhealth&query=%24.status&label=api&color=10b981)](https://api.rkgateway.dev/health)
-[![Version](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fapi.rkgateway.dev%2Fhealth&query=%24.version&prefix=v&label=version&color=27272a)](https://api.rkgateway.dev/health)
 [![Benchmark](https://img.shields.io/badge/benchmark-reproducible-27272a)](https://github.com/ReiKappel/rk-gateway-bench)
-[![X](https://img.shields.io/badge/X-%40ReiKappel-000000?logo=x)](https://x.com/ReiKappel)
 
-[Website](https://rkgateway.dev) · [Playground](https://rkgateway.dev/playground) · [Calculator](https://rkgateway.dev/calculator) · [Pricing](https://rkgateway.dev/pricing) · [Benchmark](https://github.com/ReiKappel/rk-gateway-bench)
+[Website](https://rkgateway.dev) · [Docs](https://rkgateway.dev/guides) · [Playground](https://rkgateway.dev/playground) · [Pricing](https://rkgateway.dev/pricing) · [Benchmark](https://github.com/ReiKappel/rk-gateway-bench)
 
+</div>
+
+<br/>
+
+<div align="center">
+<img src="assets/loop-guard-demo.gif" alt="A runaway agent sends the same retry 10 times. RK Gateway serves 5 and blocks 5 with HTTP 429 agent_loop_detected." width="860" />
+<br/>
+<sub>Real run of <a href="examples/runaway-agent.py">examples/runaway-agent.py</a> against RK Gateway 1.9.0 on localhost with a mock provider. Raw recording: <a href="assets/loop-guard-demo.cast">assets/loop-guard-demo.cast</a></sub>
 </div>
 
 <br/>
@@ -23,133 +31,78 @@ Smart routing, Agent Loop Guard and hard USD caps behind one base URL.
 
 Coding agents retry, loop and send simple prompts to the most expensive model.
 RK Gateway sits between your agents and your providers and keeps that spend under control.
+Change one line (`base_url`) in any OpenAI or Anthropic client. Your code stays the same.
 
-Change one line (`base_url`) in any OpenAI or Anthropic SDK. Your code stays the same.
-
-<br/>
-
-## Benchmark
-
-<div align="center">
-<a href="https://github.com/ReiKappel/rk-gateway-bench"><img src="assets/benchmark.png" alt="RK Gateway offline agent cost benchmark" width="860" /></a>
-</div>
+- **Agent Loop Guard.** A stuck agent that keeps sending the same turn gets HTTP 429 `agent_loop_detected` before the repeat reaches your provider.
+- **Smart routing (`rk-auto`).** Simple prompts go to a fast, cheap model. Code and complex reasoning stay on the flagship model.
+- **Hard USD budgets.** A monthly cap per virtual key. A request that would pass it gets HTTP 402 `budget_exceeded` before any paid call.
+- **PII and secrets guard.** Redacts or blocks API keys, tokens, credentials in URLs, emails and card numbers before a prompt leaves.
+- **Response cache.** Exact-match cache for non-streaming requests. A cache hit costs $0.
 
 <br/>
 
-| Scenario | Result |
-|---|---|
-| Mixed 50-request agent workload | **61.8% lower spend**<br/>$0.3500 → $0.1337 |
-| Runaway agent loop, 50 requests | **90% burn prevented**<br/>$0.3500 → $0.0350 |
+## Quickstart in 30 seconds
 
-- In the loop scenario, 5 requests go through and 45 are blocked with HTTP 429.
-- Reproduce it in about 5 seconds with Python 3.10+. No API keys, no network calls.
-- Method and limits: [rk-gateway-bench](https://github.com/ReiKappel/rk-gateway-bench)
-
-```bash
-git clone https://github.com/ReiKappel/rk-gateway-bench && cd rk-gateway-bench && python3 bench.py
-```
-
-<br/>
-
-## Quickstart
-
-Create a free account at [rkgateway.dev](https://rkgateway.dev), connect your own OpenAI, Anthropic or OpenRouter key under **Providers & Billing**, create a virtual key (`rk-...`), then point your client at the API. RK Gateway Cloud always sends requests with your own provider key.
-
-**OpenAI Python SDK**
-
-```python
-from openai import OpenAI
-
-client = OpenAI(base_url="https://api.rkgateway.dev/v1", api_key="rk-your-virtual-key")
-resp = client.chat.completions.create(
-    model="rk-auto",
-    messages=[{"role": "user", "content": "What is the weather today?"}],
-)
-print(resp.choices[0].message.content)
-```
-
-**curl**
-
-```bash
-curl -i https://api.rkgateway.dev/v1/chat/completions \
-  -H "Authorization: Bearer rk-..." \
-  -H "Content-Type: application/json" \
-  -d '{"model": "rk-auto", "messages": [{"role": "user", "content": "Refactor this React component and fix the failing unit test."}]}'
-```
-
-Responses include `X-RK-Routed-Model`, `X-RK-Cost-USD` and `X-RK-Saved-USD` headers, so you see the routed model, cost and savings per call.
-
-**Claude Code**
-
-```bash
-export ANTHROPIC_BASE_URL=https://api.rkgateway.dev
-export ANTHROPIC_API_KEY=rk-your-virtual-key
-export ANTHROPIC_MODEL=rk-auto   # lets RK Gateway pick the model per request
-claude
-```
-
-Claude Code streams every turn, so its requests go through routing, Loop Guard and budgets but skip the response cache.
-
-<details>
-<summary><b>Cursor, Cline, Roo Code, OpenHands, LangChain, CrewAI, n8n</b></summary>
-
-<br/>
-
-**Cursor:** Settings, Models, API Keys. Set the OpenAI API Key to your `rk-...` key, enable "Override OpenAI Base URL" with `https://api.rkgateway.dev/v1`, then add the custom model `rk-auto`.
-
-**Cline / Roo Code:** API Provider `OpenAI Compatible`, Base URL `https://api.rkgateway.dev/v1`, Model ID `rk-auto`.
-
-**OpenHands**
-
-```bash
-export LLM_BASE_URL=https://api.rkgateway.dev/v1
-export LLM_API_KEY=rk-your-virtual-key
-export LLM_MODEL=openai/rk-auto
-```
-
-**LangChain / LangGraph**
-
-```python
-from langchain_openai import ChatOpenAI
-llm = ChatOpenAI(model="rk-auto", base_url="https://api.rkgateway.dev/v1", api_key="rk-your-virtual-key")
-```
-
-**CrewAI**
-
-```python
-from crewai import LLM
-llm = LLM(model="openai/auto", base_url="https://api.rkgateway.dev/v1", api_key="rk-your-virtual-key")
-```
-
-**n8n:** Credentials, OpenAI. Base URL `https://api.rkgateway.dev/v1`, API Key `rk-...`, model `rk-auto` in the OpenAI Chat Model node.
-
-</details>
-
-<br/>
-
-## Self-host with Docker
-
-The self-hosted edition ships as a public Docker image. Run it on your own server, and your traffic only goes to the providers you configure.
+**1. Run the gateway.** `UPSTREAM_API_KEY` is your OpenRouter key (the default upstream).
 
 ```bash
 docker run -d --name rk-gateway -p 8000:8000 \
-  -e RK_GATEWAY_ADMIN_KEY=change-me \
-  -e UPSTREAM_API_KEY=sk-or-your-provider-key \
+  -e RK_GATEWAY_ADMIN_KEY=change-me-admin-key \
+  -e UPSTREAM_API_KEY=sk-or-your-openrouter-key \
   -v rk-gateway-data:/data \
   ghcr.io/reikappel/rk-gateway:latest
 
 curl -s http://localhost:8000/health
 ```
 
-Create a virtual key for your agent, then use `http://localhost:8000/v1` as the base URL:
+**2. Create a virtual key** for your agent, with an optional monthly cap. Copy the `key` value (`rk-...`) from the response.
 
 ```bash
 curl -s -X POST http://localhost:8000/admin/keys \
-  -H "X-Admin-Key: change-me" -H "Content-Type: application/json" \
-  -d '{"name": "my-agent"}'
+  -H "X-Admin-Key: change-me-admin-key" -H "Content-Type: application/json" \
+  -d '{"name": "my-agent", "monthly_budget_usd": 20}'
 ```
 
-Optional dashboard on `http://localhost:3000`:
+**3. Point your agent at it.**
+
+Claude Code:
+
+```bash
+export ANTHROPIC_BASE_URL=http://localhost:8000
+export ANTHROPIC_API_KEY=rk-your-virtual-key
+export ANTHROPIC_MODEL=rk-auto   # lets RK Gateway pick the model per request
+claude
+```
+
+OpenAI Python SDK:
+
+```python
+from openai import OpenAI
+
+client = OpenAI(base_url="http://localhost:8000/v1", api_key="rk-your-virtual-key")
+resp = client.chat.completions.create(
+    model="rk-auto",
+    messages=[{"role": "user", "content": "Refactor this function and add tests."}],
+)
+print(resp.choices[0].message.content)
+```
+
+**4. Watch Loop Guard stop a runaway agent** (Python 3.8+, no dependencies):
+
+```bash
+git clone https://github.com/ReiKappel/rk-gateway-public && cd rk-gateway-public
+RK_API_KEY=rk-your-virtual-key python3 examples/runaway-agent.py
+```
+
+Every response carries `X-RK-Routed-Model`, `X-RK-Cost-USD` and `X-RK-Saved-USD` headers, so you see the routed model, cost and savings per call.
+The [quickstart check](.github/workflows/quickstart.yml) runs these steps against the published image on every change and every week.
+
+<details>
+<summary><b>Optional dashboard, environment variables and more clients</b></summary>
+
+<br/>
+
+Dashboard on `http://localhost:3000`:
 
 ```bash
 docker run -d --name rk-dashboard -p 3000:3000 ghcr.io/reikappel/rk-gateway-dashboard:latest
@@ -157,76 +110,162 @@ docker run -d --name rk-dashboard -p 3000:3000 ghcr.io/reikappel/rk-gateway-dash
 
 | Variable | What it does |
 |---|---|
-| `RK_GATEWAY_ADMIN_KEY` | Admin key for the dashboard and the admin API. Pick a long random value. |
-| `UPSTREAM_API_KEY` | Your OpenRouter key (default upstream). Or set `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `XAI_API_KEY`, `DEEPSEEK_API_KEY`. |
+| `RK_GATEWAY_ADMIN_KEY` | Admin key for the dashboard and the admin API. Use a long random value. |
+| `UPSTREAM_API_KEY` | Your OpenRouter key (default upstream). Direct provider keys also work: `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `XAI_API_KEY`, `DEEPSEEK_API_KEY`. |
 | `UPSTREAM_BASE_URL` | Any OpenAI-compatible endpoint. Default `https://openrouter.ai/api/v1`. |
+| `DATABASE_URL` | SQLite in the `/data` volume by default. Set a PostgreSQL URL for production. |
+| `REDIS_URL` | Shares the cache and Loop Guard state across workers. |
 | `RK_LICENSE_KEY` | Your Pro or Team license key from the purchase email. |
+
+**Cursor:** Settings, Models, API Keys. Set the OpenAI API Key to your `rk-...` key, enable "Override OpenAI Base URL" with `http://localhost:8000/v1`, then add the custom model `rk-auto`.
+
+**Cline / Roo Code:** API Provider `OpenAI Compatible`, Base URL `http://localhost:8000/v1`, Model ID `rk-auto`.
+
+**OpenHands:**
+
+```bash
+export LLM_BASE_URL=http://localhost:8000/v1
+export LLM_API_KEY=rk-your-virtual-key
+export LLM_MODEL=openai/rk-auto
+```
+
+**LangChain / LangGraph:**
+
+```python
+from langchain_openai import ChatOpenAI
+llm = ChatOpenAI(model="rk-auto", base_url="http://localhost:8000/v1", api_key="rk-your-virtual-key")
+```
+
+Prefer not to run anything? [RK Gateway Cloud](https://rkgateway.dev) works the same way with `https://api.rkgateway.dev` as the base URL and your own provider key.
+
+</details>
+
+<br/>
+
+## How it works
+
+```mermaid
+flowchart LR
+    A["Agent or SDK<br/>OpenAI or Anthropic API"] --> K["Virtual key<br/>auth"]
+    K --> P["PII and secrets guard"]
+    P --> L{"Loop Guard"}
+    L -- "repeated turn" --> X1["HTTP 429<br/>agent_loop_detected"]
+    L --> R["rk-auto router"]
+    R --> B{"USD budget"}
+    B -- "over the cap" --> X2["HTTP 402<br/>budget_exceeded"]
+    B --> C{"Response cache"}
+    C -- "hit" --> H["Cached answer, $0"]
+    C -- "miss" --> U["Your provider<br/>with fallbacks"]
+```
+
+Every step runs in the gateway before a paid call. Simple prompts route to the fast model, complex ones to the flagship model, and failed upstream calls (429, 5xx, network errors) move to your fallback chain.
+
+<br/>
+
+## Benchmark
+
+| Scenario | Result |
+|---|---|
+| Mixed 50-request agent workload | **61.8% lower spend**<br/>$0.3500 → $0.1337 |
+| Runaway agent loop, 50 requests | **90% burn prevented**<br/>5 served, 45 blocked with HTTP 429 |
+
+Reproduce it in about 5 seconds with Python 3.10+, no API keys and no network calls:
+
+```bash
+git clone https://github.com/ReiKappel/rk-gateway-bench && cd rk-gateway-bench && python3 bench.py
+```
+
+The bench is a simplified, reproducible model of the gateway's routing, cache and Loop Guard with fixed token counts. Method and limits: [rk-gateway-bench](https://github.com/ReiKappel/rk-gateway-bench).
 
 <br/>
 
 ## Features
 
-**Cost control**
-- **Smart routing (`rk-auto`).** Simple prompts go to fast, cheap models. Code and complex reasoning stay on frontier models. OpenAI, Anthropic and xAI.
-- **Agent Loop Guard.** Repeated prompts from a stuck agent are blocked with HTTP 429 before they burn budget.
-- **Hard per-key USD budgets.** Monthly caps, enforced with `402 budget_exceeded`.
-- **Response cache.** Exact-match cache for non-streaming requests. A cache hit costs $0.
+**Cost control:** `rk-auto` routing across OpenAI, Anthropic and xAI models, exact-match response cache, hard monthly USD budgets per key and per organization, per-key RPM limits and model allowlists.
 
-**Reliability**
-- **Provider failover chains.** Primary, then up to two fallbacks on 429, 5xx and network errors. Streaming included.
-- **Per-key limits.** RPM limits and model allowlists for every virtual key.
+**Reliability:** provider failover chains (primary plus up to two fallbacks) on 429, 5xx and network errors, streaming included. Native Anthropic `POST /v1/messages` with SSE streaming, and the OpenAI-compatible `POST /v1/chat/completions`.
 
-**Security**
-- **PII and secrets guard.** Redacts or blocks API keys, tokens, passwords in connection URLs, .env style secrets and personal data before a request leaves. Git remotes such as `git@github.com:owner/repo.git` are left alone.
-- **Prompt injection guard.** Warn or block mode, with custom patterns per organization.
-- **Teams.** Role-based access, multi-org workspaces and audit logs.
+**Security:** PII and secrets guard (redact or block), prompt injection guard (warn or block, custom patterns), role-based access and a tamper-evident audit log.
 
-**Visibility**
-- **Live Request Inspector.** Model, status, latency, tokens and cost for every request. Prompts are never shown.
-- **Alerts** to Slack, Discord or any webhook at 80% and 100% of a budget, and on Loop Guard triggers.
-- **Prometheus `/metrics`** and a ready Grafana dashboard.
+**Visibility:** request inspector (model, status, latency, tokens, cost, never prompts), alerts to Slack, Discord or any webhook at 80% and 100% of a budget and on Loop Guard triggers, Prometheus `/metrics` and a Grafana dashboard.
 
 <br/>
 
-## See it in 27 seconds
+## How it compares
 
-<div align="center">
-<a href="https://www.youtube.com/watch?v=VHxlXe4VVkQ"><img src="assets/demo-thumbnail.png" alt="Watch the RK Gateway 27 second demo" width="640" /></a>
-</div>
+| | RK Gateway | LiteLLM | Portkey | Helicone |
+|---|---|---|---|---|
+| Main focus | Cost and loop control for coding agents | Proxy for 100+ providers | Routing plus a hosted platform | Observability plus an AI gateway |
+| Stops repeated agent turns | Built in, HTTP 429 | Budgets, rate limits, max-iterations cap | Not a listed built-in | Rate limits |
+| Hard USD cap per key | Built in, HTTP 402 | Key budgets | Enterprise plan | Dollar-based rate limits |
+| Built-in PII redaction | Yes, no extra service | Presidio containers | Paid hosted plans | Not in the gateway README |
+| License | Elastic License 2.0 | MIT core | MIT gateway | Apache-2.0, GPLv3 gateway |
+
+Details and sources: [vs LiteLLM](https://rkgateway.dev/vs/litellm), [vs Portkey](https://rkgateway.dev/vs/portkey), [vs Helicone](https://rkgateway.dev/vs/helicone). Pick LiteLLM, Portkey or Helicone if you need their provider breadth, hosted observability or an OSI open source license.
 
 <br/>
 
 ## Pricing
 
-| Plan | Price | For |
-|---|---|---|
-| **Pro** | $49 / month | Commercial license, up to 3 production nodes, no virtual key cap when self-hosted, RK Gateway Cloud Pro (1M requests/month, 25 virtual keys), email support |
-| **Team** | $199 / month | Everything in Pro, up to 10 developers or services, multi-org workspaces and audit export, RK Gateway Cloud Team (10M requests/month, 100 virtual keys) |
+- **Self-Hosted Free, $0.** The full gateway on your own servers under the Elastic License 2.0, free for internal and commercial use.
+- **Pro, $49/month.** RK Gateway Cloud Pro (1,000,000 requests/month, 25 virtual keys), a Pro license key for your self-hosted deployments, email support.
+- **Team, $199/month.** Everything in Pro, RK Gateway Cloud Team (10,000,000 requests/month, 100 virtual keys), a Team license key that unlocks multi-organization workspaces (up to 100) and audit log export on your own servers, priority email support.
 
-Paddle is the Merchant of Record. Cancel anytime, with a full refund within 14 days.
-Full plan details: [rkgateway.dev/pricing](https://rkgateway.dev/pricing)
+RK Gateway Cloud also has a free plan with 50,000 requests/month and 3 virtual keys. Every plan uses your own provider key. Paddle is the Merchant of Record, and every payment has a full refund within 14 days. Full details: [rkgateway.dev/pricing](https://rkgateway.dev/pricing)
+
+<br/>
+
+## FAQ
+
+<details>
+<summary><b>Self-hosted: does my data leave my servers?</b></summary>
+<br/>
+No. Prompts, provider keys, virtual keys and request logs stay on your infrastructure. The only outbound calls go to the AI providers you configure.
+</details>
+
+<details>
+<summary><b>RK Gateway Cloud: what passes through your servers?</b></summary>
+<br/>
+Your requests pass through api.rkgateway.dev on their way to your provider. We store request metadata (time, model, tokens, cost), never prompt or response text in logs, and your provider keys encrypted. Details are in the <a href="https://rkgateway.dev/privacy">Privacy Policy</a>.
+</details>
+
+<details>
+<summary><b>How is RK Gateway licensed?</b></summary>
+<br/>
+The gateway in the Docker images is licensed under the <a href="LICENSE">Elastic License 2.0</a>. You can use it for free, at work and inside your own products. You may not offer it to third parties as a hosted or managed service, circumvent its license key functionality, or remove its notices. RK Gateway is not open source software. This repository holds documentation, examples and release notes. The images ship compiled modules.
+</details>
+
+<details>
+<summary><b>What does a license key unlock?</b></summary>
+<br/>
+A Team key unlocks multi-organization workspaces and audit log export on self-hosted deployments. A Pro key marks a deployment as Pro. Routing, cache, Loop Guard, PII guard and budgets are already in Self-Hosted Free.
+</details>
+
+<details>
+<summary><b>Do I need my own AI provider key?</b></summary>
+<br/>
+Yes. RK Gateway does not resell model usage. Requests go out with your own OpenRouter, OpenAI or Anthropic key, so you pay providers directly at their own prices.
+</details>
 
 <br/>
 
 ## Links
 
-- Website: [rkgateway.dev](https://rkgateway.dev)
+- Docs and guides: [rkgateway.dev/guides](https://rkgateway.dev/guides)
 - Live playground, no signup: [rkgateway.dev/playground](https://rkgateway.dev/playground)
 - Savings calculator: [rkgateway.dev/calculator](https://rkgateway.dev/calculator)
-- Guides: [rkgateway.dev/guides](https://rkgateway.dev/guides)
-- Comparisons: [LiteLLM](https://rkgateway.dev/vs/litellm), [Portkey](https://rkgateway.dev/vs/portkey), [Helicone](https://rkgateway.dev/vs/helicone), [OpenRouter](https://rkgateway.dev/vs/openrouter)
 - Benchmark: [ReiKappel/rk-gateway-bench](https://github.com/ReiKappel/rk-gateway-bench)
-- X: [@ReiKappel](https://x.com/ReiKappel)
-- Support: [reikappel@gmail.com](mailto:reikappel@gmail.com)
+- Changelog: [CHANGELOG.md](CHANGELOG.md) · Security: [SECURITY.md](SECURITY.md)
+- Questions and ideas: [Discussions](https://github.com/ReiKappel/rk-gateway-public/discussions) · Bugs: [Issues](https://github.com/ReiKappel/rk-gateway-public/issues)
+- X: [@ReiKappel](https://x.com/ReiKappel) · Email: [reikappel@gmail.com](mailto:reikappel@gmail.com)
 
 <br/>
 
-## About this repository
+## License
 
-This is the public home of RK Gateway. The gateway source code is kept private.
-Questions, integration requests and bug reports are welcome in [Issues](https://github.com/ReiKappel/rk-gateway-public/issues).
+RK Gateway is licensed under the [Elastic License 2.0](LICENSE). Licensor: Rei Kappel.
 
 <div align="center">
 <br/>
-<sub>© 2026 RK Gateway</sub>
+<sub>© 2026 Rei Kappel</sub>
 </div>
