@@ -36,10 +36,10 @@ Change one line (`base_url`) in any OpenAI or Anthropic SDK. Your code stays the
 
 <br/>
 
-| Scenario | Without RK Gateway | With RK Gateway | Result |
-|---|---:|---:|---:|
-| Mixed 50-request agent workload | $0.3500 | $0.1337 | **61.81% lower spend** |
-| Runaway agent loop, 50 requests | $0.3500 | $0.0350 | **90% burn prevented** |
+| Scenario | Result |
+|---|---|
+| Mixed 50-request agent workload | **61.81% lower spend**<br/>$0.3500 → $0.1337 |
+| Runaway agent loop, 50 requests | **90% burn prevented**<br/>$0.3500 → $0.0350 |
 
 - In the loop scenario, 5 requests go through and 45 are blocked with HTTP 429.
 - Reproduce it in about 5 seconds with Python 3.10+. No API keys, no network calls.
