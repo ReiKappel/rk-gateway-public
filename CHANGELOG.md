@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.9.3 (2027-01-01)
+
+- **Pro to Team upgrade.** Upgrading from Pro to Team now switches your existing subscription in place. You pay only the prorated difference, and your organization never drops to Free in between.
+
 ## 1.9.2 (2027-01-01)
 
 - **Sign up.** Registering with an email that already has an account now offers a "Sign in instead?" link that opens the sign-in form with the email filled in.
