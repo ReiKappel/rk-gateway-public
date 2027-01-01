@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.9.1 (2027-01-01)
+
+- **Pro license and organizations.** A Pro license key now unlocks multi-organization workspaces for up to 5 organizations on your own servers. Team keeps up to 100 organizations and audit log export. Self-Hosted Free is unchanged.
+
 ## 1.9.0 (2027-01-01)
 
 - **License: Elastic License 2.0.** RK Gateway 1.9.0 and later are licensed under ELv2. Self-Hosted Free stays free for internal and commercial use on your own servers. Versions up to 1.8.1 were published under AGPL-3.0-or-later, and copies of those versions keep that license.

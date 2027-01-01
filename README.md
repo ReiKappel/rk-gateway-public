@@ -205,7 +205,7 @@ Details and sources: [vs LiteLLM](https://rkgateway.dev/vs/litellm), [vs Portkey
 ## Pricing
 
 - **Self-Hosted Free, $0.** The full gateway on your own servers under the Elastic License 2.0, free for internal and commercial use.
-- **Pro, $49/month.** RK Gateway Cloud Pro (1,000,000 requests/month, 25 virtual keys), a Pro license key for your self-hosted deployments, email support.
+- **Pro, $49/month.** RK Gateway Cloud Pro (1,000,000 requests/month, 25 virtual keys), a Pro license key that unlocks up to 5 organizations on your own servers, email support.
 - **Team, $199/month.** Everything in Pro, RK Gateway Cloud Team (10,000,000 requests/month, 100 virtual keys), a Team license key that unlocks multi-organization workspaces (up to 100) and audit log export on your own servers, priority email support.
 
 RK Gateway Cloud also has a free plan with 50,000 requests/month and 3 virtual keys. Every plan uses your own provider key. Paddle is the Merchant of Record, and every payment has a full refund within 14 days. Full details: [rkgateway.dev/pricing](https://rkgateway.dev/pricing)
@@ -235,7 +235,7 @@ The gateway in the Docker images is licensed under the <a href="LICENSE">Elastic
 <details>
 <summary><b>What does a license key unlock?</b></summary>
 <br/>
-A Team key unlocks multi-organization workspaces and audit log export on self-hosted deployments. A Pro key marks a deployment as Pro. Routing, cache, Loop Guard, PII guard and budgets are already in Self-Hosted Free.
+A Pro key unlocks multi-organization workspaces for up to 5 organizations on self-hosted deployments. A Team key unlocks up to 100 organizations and audit log export on self-hosted deployments. Routing, cache, Loop Guard, PII guard and budgets are already in Self-Hosted Free.
 </details>
 
 <details>
