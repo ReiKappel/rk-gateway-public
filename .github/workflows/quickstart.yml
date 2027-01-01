@@ -1,0 +1,73 @@
+name: Quickstart check
+
+# Runs the README quickstart against the published image: docker run, health, virtual key,
+# OpenAI SDK call and the runaway agent example, with a mock provider instead of a real key.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+jobs:
+  quickstart:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Start a mock provider
+        run: |
+          nohup python3 .github/scripts/mock_provider.py > /tmp/mock.log 2>&1 &
+          sleep 1
+
+      - name: Run the gateway (README step 1)
+        run: |
+          docker run -d --name rk-gateway -p 8000:8000 \
+            --add-host=host.docker.internal:host-gateway \
+            -e RK_GATEWAY_ADMIN_KEY=change-me-admin-key \
+            -e UPSTREAM_API_KEY=sk-or-your-openrouter-key \
+            -e UPSTREAM_BASE_URL=http://host.docker.internal:9999/v1 \
+            -v rk-gateway-data:/data \
+            ghcr.io/reikappel/rk-gateway:latest
+          for i in $(seq 1 30); do curl -fs http://localhost:8000/health && break; sleep 2; done
+          echo
+          curl -fs http://localhost:8000/health | grep -q '"status":"ok"'
+
+      - name: Create a virtual key (README step 2)
+        run: |
+          curl -s -X POST http://localhost:8000/admin/keys \
+            -H "X-Admin-Key: change-me-admin-key" -H "Content-Type: application/json" \
+            -d '{"name": "my-agent", "monthly_budget_usd": 20}' > key.json
+          python3 -c "import json; k = json.load(open('key.json'))['key']; assert k.startswith('rk-'); print('RK_API_KEY=' + k)" >> "$GITHUB_ENV"
+
+      - name: OpenAI Python SDK (README step 3)
+        run: |
+          pip install --quiet openai
+          python3 - <<'EOF'
+          import os
+          from openai import OpenAI
+
+          client = OpenAI(base_url="http://localhost:8000/v1", api_key=os.environ["RK_API_KEY"])
+          resp = client.chat.completions.create(
+              model="rk-auto",
+              messages=[{"role": "user", "content": "Refactor this function and add tests."}],
+          )
+          print(resp.choices[0].message.content)
+          assert resp.choices[0].message.content == "Hello from the mock provider"
+          EOF
+
+      - name: Runaway agent example (README step 4)
+        run: |
+          python3 examples/runaway-agent.py | tee agent.log
+          grep -q "HTTP 429" agent.log
+
+      - name: The image ships no readable gateway source
+        run: |
+          leaked=$(docker exec rk-gateway sh -c "find / -xdev -name '*.py' -path '*rk_gateway*' 2>/dev/null | grep -v '^/app/rk_gateway/__init__.py$'" || true)
+          echo "${leaked:-none}"
+          test -z "$leaked"
+
+      - name: Gateway logs
+        if: failure()
+        run: docker logs rk-gateway | tail -50

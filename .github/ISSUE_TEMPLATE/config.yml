@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Questions and ideas
+    url: https://github.com/ReiKappel/rk-gateway-public/discussions
+    about: Ask a question or share how you use RK Gateway.
+  - name: Security report
+    url: https://github.com/ReiKappel/rk-gateway-public/security/policy
+    about: Report vulnerabilities privately by email.
