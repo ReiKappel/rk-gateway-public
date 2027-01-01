@@ -146,14 +146,13 @@ Prefer not to run anything? [RK Gateway Cloud](https://rkgateway.dev) works the 
 
 ```mermaid
 flowchart TD
-    A["Agent or SDK"] --> K["Virtual key auth"]
-    K --> P["PII and secrets guard"]
-    P --> L{"Loop Guard"}
+    A["Agent or SDK"] --> G["Key auth, PII and prompt injection guards"]
+    G --> L["Loop Guard"]
     L -- "repeated turn" --> X1["HTTP 429 agent_loop_detected"]
     L -- "new turn" --> R["rk-auto router"]
-    R --> B{"USD budget"}
+    R --> B["USD budget check"]
     B -- "over the cap" --> X2["HTTP 402 budget_exceeded"]
-    B -- "within the cap" --> C{"Response cache"}
+    B -- "within the cap" --> C["Response cache"]
     C -- "hit" --> H["Cached answer, $0"]
     C -- "miss" --> U["Your provider, with fallbacks"]
 ```
