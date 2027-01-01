@@ -145,17 +145,17 @@ Prefer not to run anything? [RK Gateway Cloud](https://rkgateway.dev) works the 
 ## How it works
 
 ```mermaid
-flowchart LR
-    A["Agent or SDK<br/>OpenAI or Anthropic API"] --> K["Virtual key<br/>auth"]
+flowchart TD
+    A["Agent or SDK"] --> K["Virtual key auth"]
     K --> P["PII and secrets guard"]
     P --> L{"Loop Guard"}
-    L -- "repeated turn" --> X1["HTTP 429<br/>agent_loop_detected"]
-    L --> R["rk-auto router"]
+    L -- "repeated turn" --> X1["HTTP 429 agent_loop_detected"]
+    L -- "new turn" --> R["rk-auto router"]
     R --> B{"USD budget"}
-    B -- "over the cap" --> X2["HTTP 402<br/>budget_exceeded"]
-    B --> C{"Response cache"}
+    B -- "over the cap" --> X2["HTTP 402 budget_exceeded"]
+    B -- "within the cap" --> C{"Response cache"}
     C -- "hit" --> H["Cached answer, $0"]
-    C -- "miss" --> U["Your provider<br/>with fallbacks"]
+    C -- "miss" --> U["Your provider, with fallbacks"]
 ```
 
 Every step runs in the gateway before a paid call. Simple prompts route to the fast model, complex ones to the flagship model, and failed upstream calls (429, 5xx, network errors) move to your fallback chain.
@@ -193,13 +193,11 @@ The bench is a simplified, reproducible model of the gateway's routing, cache an
 
 ## How it compares
 
-| | RK Gateway | LiteLLM | Portkey | Helicone |
-|---|---|---|---|---|
-| Main focus | Cost and loop control for coding agents | Proxy for 100+ providers | Routing plus a hosted platform | Observability plus an AI gateway |
-| Stops repeated agent turns | Built in, HTTP 429 | Budgets, rate limits, max-iterations cap | Not a listed built-in | Rate limits |
-| Hard USD cap per key | Built in, HTTP 402 | Key budgets | Enterprise plan | Dollar-based rate limits |
-| Built-in PII redaction | Yes, no extra service | Presidio containers | Paid hosted plans | Not in the gateway README |
-| License | Elastic License 2.0 | MIT core | MIT gateway | Apache-2.0, GPLv3 gateway |
+- **Main focus.** RK Gateway: cost and loop control for coding agents. LiteLLM: one proxy for 100+ providers. Portkey: routing plus a hosted platform. Helicone: observability plus an AI gateway.
+- **Stops repeated agent turns.** RK Gateway: built in, HTTP 429. LiteLLM: budgets, rate limits and a max-iterations cap. Portkey: not a listed built-in. Helicone: rate limits.
+- **Hard USD cap per key.** RK Gateway: built in, HTTP 402. LiteLLM: key budgets. Portkey: Enterprise plan. Helicone: dollar-based rate limits.
+- **Built-in PII redaction.** RK Gateway: yes, no extra service. LiteLLM: Presidio containers. Portkey: paid hosted plans. Helicone: not in the gateway README.
+- **License.** RK Gateway: Elastic License 2.0. LiteLLM: MIT core. Portkey: MIT gateway. Helicone: Apache-2.0, GPLv3 gateway.
 
 Details and sources: [vs LiteLLM](https://rkgateway.dev/vs/litellm), [vs Portkey](https://rkgateway.dev/vs/portkey), [vs Helicone](https://rkgateway.dev/vs/helicone). Pick LiteLLM, Portkey or Helicone if you need their provider breadth, hosted observability or an OSI open source license.
 
