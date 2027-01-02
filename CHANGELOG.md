@@ -1,8 +1,24 @@
 # Changelog
 
+## 1.11.0 (2027-01-02)
+
+- **USD cap reservations.** Estimated max cost is reserved before each request, so concurrent requests can no longer overshoot a monthly, daily, session, key or organization cap. If a provider bills more tokens than the estimate, spend can exceed the cap by at most that difference on in-flight requests, and the next request is blocked. Cache hits do not reserve. Errors and disconnects release the hold.
+- **Optional PII guard.** Detects Google API keys, labeled AWS secret keys, Azure account keys, IBANs and several other cloud tokens. The dashboard warns when the effective mode is off. Default remains off because coding-agent prompts often contain example secrets.
+- **Loop Guard with Redis.** Repeat checks stay consistent across workers when `REDIS_URL` is set. Context-growth history is stored in Redis. If Redis is configured and down, Loop Guard fails closed with HTTP 503.
+- **License status.** Self-hosted license status reports the Elastic License 2.0 edition and the Self-Hosted Free plan. Existing issued keys still verify.
+- **Request limits.** Request body size, `max_tokens` and stream duration are configurable limits.
+
+## 1.10.1 (2027-01-02)
+
+- **Honest public copy.** The hero is "Stop runaway coding agents before they burn your budget." Linked public cases are the GitHub claude-code issue that reports about $1,818 over two days, and the Reddit post that reports about $2.1k over 17 hours.
+- **USD caps.** Caps are no longer described as hard. New requests are blocked once recorded spend reaches the cap. An unset `max_tokens` reserves 512 output tokens. Streaming cost is recorded when the stream ends.
+- **Cache and privacy.** Streaming cache applies when temperature is 0.2 or lower and the request is otherwise cacheable. Request logs do not store prompts. The response cache stores response text for the cache TTL.
+- **PII guard.** The guard is opt-in and off by default.
+- **Benchmark.** Public docs lead with the 500-request 8.74% result and the honest routing range.
+
 ## 1.10.0 (2027-01-02)
 
-- **Runaway-bill protection.** Hard daily, monthly and per-session USD caps reject a request that would pass a key or workspace budget with HTTP 402, before the provider call. Session caps use `X-RK-Session`.
+- **Runaway-bill protection.** Daily, monthly and per-session USD caps reject a request that would pass a key or workspace budget with HTTP 402, before the provider call. Session caps use `X-RK-Session`.
 - **Loop Guard v2.** HTTP 429 now covers repeated prompts, repeated identical tool calls, runaway context growth and session loops.
 - **Codex via `/v1/responses`.** Codex and other Responses clients can point at the gateway with `wire_api = "responses"`. Docs: [rkgateway.dev/docs/responses](https://rkgateway.dev/docs/responses).
 - **Cost attribution.** Agencies can attribute spend with `X-RK-Tags`, `X-RK-Customer` and `X-RK-User`.
