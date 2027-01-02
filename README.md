@@ -4,8 +4,8 @@
 
 # RK Gateway
 
-**Your coding agent will never burn $6,000 overnight again.**<br/>
-Hard daily, monthly and per-session USD caps (HTTP 402) and Loop Guard v2 (HTTP 429) sit in front of Claude Code, Cursor, Codex and your product.
+**Stop runaway coding agents before they burn your budget.**<br/>
+Daily, monthly and per-session USD caps (HTTP 402) and Loop Guard (HTTP 429) sit in front of Claude Code, Cursor, Codex and your product.
 
 [![Version](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fapi.rkgateway.dev%2Fhealth&query=%24.version&prefix=v&label=version&color=10b981)](CHANGELOG.md)
 [![License: ELv2](https://img.shields.io/badge/license-Elastic%202.0-27272a)](LICENSE)
@@ -22,7 +22,7 @@ Hard daily, monthly and per-session USD caps (HTTP 402) and Loop Guard v2 (HTTP 
 <div align="center">
 <img src="assets/loop-guard-demo.gif" alt="A runaway agent sends the same retry 10 times. RK Gateway serves 5 and blocks 5 with HTTP 429 agent_loop_detected." width="860" />
 <br/>
-<sub>Real run of <a href="examples/runaway-agent.py">examples/runaway-agent.py</a> against RK Gateway 1.9.0 on localhost with a mock provider. Raw recording: <a href="assets/loop-guard-demo.cast">assets/loop-guard-demo.cast</a></sub>
+<sub>Local run of <a href="examples/runaway-agent.py">examples/runaway-agent.py</a> against RK Gateway with a mock provider. Raw recording: <a href="assets/loop-guard-demo.cast">assets/loop-guard-demo.cast</a></sub>
 </div>
 
 <br/>
@@ -30,16 +30,27 @@ Hard daily, monthly and per-session USD caps (HTTP 402) and Loop Guard v2 (HTTP 
 ## Why RK Gateway
 
 Coding agents retry, loop and keep spending after a session should have stopped.
-RK Gateway sits between your agents and your providers and puts a hard stop on that bill.
-Change one line (`base_url`) in any OpenAI, Anthropic or Responses client. Your code stays the same.
+RK Gateway sits between your agents and your providers and stops that bill.
+Change one base URL in Claude Code, Cursor or Codex. Your client stays the same.
 
-- **Hard USD caps.** Daily, monthly and per-session caps on each virtual key and workspace. A request that would pass a cap gets HTTP 402 `budget_exceeded` before any paid call. Session caps use `X-RK-Session`.
-- **Loop Guard v2.** Repeated prompts, repeated identical tool calls, runaway context growth and session loops get HTTP 429 before the next paid call.
-- **Codex and Responses.** Codex and other Responses clients call `POST /v1/responses`. Details: [rkgateway.dev/docs/responses](https://rkgateway.dev/docs/responses).
-- **Cost attribution.** Agencies can tag spend with `X-RK-Tags`, `X-RK-Customer` and `X-RK-User`.
-- **Smart routing (`rk-auto`).** Simple prompts go to a fast, cheap model. Code and complex reasoning stay on the flagship model. Routing savings depend on the workload: about 9% on heavy coding, up to about 62% on lighter mixed traffic.
-- **PII and secrets guard.** Redacts or blocks API keys, tokens, credentials in URLs, emails and card numbers before a prompt leaves.
-- **Streaming response cache.** Exact-match cache, including streaming hits replayed as SSE. A cache hit costs $0.
+- **USD caps.** Daily, monthly and per-session caps on each virtual key and workspace. Estimated max cost is reserved before each request, so concurrent requests no longer overshoot the cap. A request that would pass a cap gets HTTP 402 `budget_exceeded` before any paid call. Session caps use `X-RK-Session`. If a provider bills more tokens than the estimate, spend can exceed the cap by at most that difference on in-flight requests, then the next request is blocked.
+- **Loop Guard.** Repeated calls stop after the fifth repeat with HTTP 429, before the next paid call. The guard also covers repeated identical tool calls, runaway context growth and session loops.
+- **Drop-in setup.** Point Claude Code, Cursor or Codex at RK Gateway and use an `rk-` virtual key.
+- **`rk-auto` routing.** Simple turns can go to a fast model. Code and complex reasoning stay on the flagship model. Routing savings depend on the workload: about 9% on heavy coding, up to about 62% on lighter mixed traffic.
+- **Response cache.** Exact-match cache hits cost $0. The cache stores response text for the TTL. Request logs do not store prompts.
+- **Cost by tags, customer and user.** Attribute spend with `X-RK-Tags`, `X-RK-Customer` and `X-RK-User`.
+- **Optional PII guard.** Off by default. When enabled, it can redact or block supported secrets, emails and card numbers before a prompt leaves.
+
+<br/>
+
+## Public incidents
+
+These are public reports, not RK Gateway customer results.
+
+- A Claude Code cron workflow billed about **$1,818** over two days (`~$960` and `~$858`). Source: [anthropics/claude-code#37686](https://github.com/anthropics/claude-code/issues/37686).
+- A Claude Code loop ran about **17 hours** and cost about **$2.1k**. Source: [Reddit PSA](https://www.reddit.com/r/ClaudeAI/comments/1x540si/psa_claude_code_wrote_me_an_uncapped_test_loop/).
+
+USD caps and Loop Guard are built for this class of runaway spend. They do not rewrite a bill that already happened.
 
 <br/>
 
@@ -48,6 +59,8 @@ Change one line (`base_url`) in any OpenAI, Anthropic or Responses client. Your 
 Full docs: [rkgateway.dev/docs](https://rkgateway.dev/docs) · [Quickstart](https://rkgateway.dev/docs/quickstart) · [Budgets](https://rkgateway.dev/docs/budgets) · [Loop Guard](https://rkgateway.dev/docs/loop-guard)
 
 **1. Run the gateway.** `UPSTREAM_API_KEY` is your OpenRouter key (the default upstream).
+
+The public image is `ghcr.io/reikappel/rk-gateway`. A `1.11.1` tag is not published. Use `latest`, which currently resolves to the 1.11.0 build. Pin `1.11.0` if you want that exact tag.
 
 ```bash
 docker run -d --name rk-gateway -p 8000:8000 \
@@ -80,18 +93,7 @@ export ANTHROPIC_MODEL=rk-auto   # lets RK Gateway pick the model per request
 claude
 ```
 
-OpenAI Python SDK ([docs](https://rkgateway.dev/docs/openai)):
-
-```python
-from openai import OpenAI
-
-client = OpenAI(base_url="http://localhost:8000/v1", api_key="rk-your-virtual-key")
-resp = client.chat.completions.create(
-    model="rk-auto",
-    messages=[{"role": "user", "content": "Refactor this function and add tests."}],
-)
-print(resp.choices[0].message.content)
-```
+Cursor ([docs](https://rkgateway.dev/docs/cursor)): Settings, Models, API Keys. Set the OpenAI API Key to your `rk-...` key, enable "Override OpenAI Base URL" with `http://localhost:8000/v1`, then add the custom model `rk-auto`.
 
 Codex ([docs](https://rkgateway.dev/docs/responses)):
 
@@ -107,6 +109,19 @@ wire_api = "responses"
 ```
 
 Cloud Codex uses `base_url = "https://api.rkgateway.dev/v1"`.
+
+OpenAI Python SDK ([docs](https://rkgateway.dev/docs/openai)):
+
+```python
+from openai import OpenAI
+
+client = OpenAI(base_url="http://localhost:8000/v1", api_key="rk-your-virtual-key")
+resp = client.chat.completions.create(
+    model="rk-auto",
+    messages=[{"role": "user", "content": "Refactor this function and add tests."}],
+)
+print(resp.choices[0].message.content)
+```
 
 **4. Watch Loop Guard stop a runaway agent** (Python 3.8+, no dependencies):
 
@@ -140,8 +155,6 @@ docker run -d --name rk-dashboard -p 3000:3000 ghcr.io/reikappel/rk-gateway-dash
 | `REDIS_URL` | Shares the cache and Loop Guard state across workers. |
 | `RK_LICENSE_KEY` | Your Pro or Team license key from the purchase email. |
 
-**Cursor** ([docs](https://rkgateway.dev/docs/cursor)): Settings, Models, API Keys. Set the OpenAI API Key to your `rk-...` key, enable "Override OpenAI Base URL" with `http://localhost:8000/v1`, then add the custom model `rk-auto`.
-
 **Cline / Roo Code** ([docs](https://rkgateway.dev/docs/cline)): API Provider `OpenAI Compatible`, Base URL `http://localhost:8000/v1`, Model ID `rk-auto`.
 
 **OpenHands** ([docs](https://rkgateway.dev/docs/openhands)):
@@ -169,18 +182,18 @@ Prefer not to run anything? [RK Gateway Cloud](https://rkgateway.dev) works the 
 
 ```mermaid
 flowchart TD
-    A["Agent or SDK"] --> G["Key auth, PII and prompt injection guards"]
-    G --> L["Loop Guard v2"]
-    L -- "loop, tool or context trip" --> X1["HTTP 429"]
+    A["Agent or SDK"] --> G["Key auth and optional PII guard"]
+    G --> L["Loop Guard"]
+    L -- "fifth repeat or other loop trip" --> X1["HTTP 429"]
     L -- "new turn" --> R["rk-auto router"]
-    R --> B["Daily, monthly and session USD caps"]
+    R --> B["Reserve estimated cost against USD caps"]
     B -- "over the cap" --> X2["HTTP 402 budget_exceeded"]
     B -- "within the cap" --> C["Response cache"]
     C -- "hit" --> H["Cached answer, $0"]
     C -- "miss" --> U["Your provider, with fallbacks"]
 ```
 
-Every step runs in the gateway before a paid call. Simple prompts route to the fast model, complex ones to the flagship model, and failed upstream calls (429, 5xx, network errors) move to your fallback chain. Loop Guard 429 and budget 402 happen before any upstream call, so they never trigger a fallback.
+Every step runs in the gateway before a paid call. Cache hits cost $0 and do not reserve budget. Failed upstream calls (429, 5xx, network errors) move to your fallback chain. Loop Guard 429 and budget 402 happen before any upstream call, so they never trigger a fallback.
 
 <br/>
 
@@ -191,8 +204,8 @@ Routing savings are a range. Heavy coding saved about 9% on the 500-request publ
 | Scenario | Result |
 |---|---|
 | Heavy coding, 500 SWE-bench Verified tasks with TraceLab Claude Code token counts | **8.74% saved**<br/>$25.475085 to $23.248163 |
-| Older 50-request synthetic mock, lighter mixed traffic | **61.81% saved**<br/>$0.3500 to $0.1337 |
-| Runaway agent loop, 50 requests | **90% burn prevented**<br/>5 served, 45 blocked with HTTP 429 |
+| Older 50-request synthetic mock, lighter mixed traffic, `--legacy` only | **61.81% saved**<br/>$0.3500 to $0.1337 |
+| Runaway agent loop, 50 requests | **45 of 50 blocked**<br/>90% burn prevented, 5 served |
 
 Reproduce the default 500-request run, or the legacy mock, with Python 3.10+, no API keys and no network calls:
 
@@ -201,28 +214,28 @@ git clone https://github.com/ReiKappel/rk-gateway-bench && cd rk-gateway-bench &
 python3 bench.py --legacy
 ```
 
-The 500-request public workload is the default result. The older mock uses fixed token counts and a hand-built mix. Quality is not measured. Method and limits: [rk-gateway-bench](https://github.com/ReiKappel/rk-gateway-bench). Dollar estimates for your own spend: [rkgateway.dev/calculator](https://rkgateway.dev/calculator).
+The 500-request public workload is the default result. The older mock uses fixed token counts and a hand-built mix. Quality is not measured. Method and limits: [rk-gateway-bench](https://github.com/ReiKappel/rk-gateway-bench). Dollar estimates for your own spend: [rkgateway.dev/calculator](https://rkgateway.dev/calculator). Product site: [rkgateway.dev](https://rkgateway.dev).
 
 <br/>
 
 ## Features
 
-**Cost control:** hard daily, monthly and per-session USD caps per key and per workspace (HTTP 402), Loop Guard v2 (HTTP 429), `rk-auto` routing across OpenAI, Anthropic and xAI models, streaming response cache, per-key RPM limits, model allowlists, and cost attribution with `X-RK-Tags`, `X-RK-Customer` and `X-RK-User`.
+**Cost control:** daily, monthly and per-session USD caps per key and per workspace (HTTP 402) with estimated cost reserved before each request, Loop Guard (HTTP 429) after the fifth repeat, `rk-auto` routing across OpenAI, Anthropic and xAI models, streaming response cache, per-key RPM limits, model allowlists, and cost attribution with `X-RK-Tags`, `X-RK-Customer` and `X-RK-User`.
 
 **Reliability:** provider failover chains on retryable 429, 5xx and network errors, streaming included. Native Anthropic `POST /v1/messages` with SSE streaming, OpenAI-compatible `POST /v1/chat/completions`, and Codex via `POST /v1/responses`.
 
-**Security:** PII and secrets guard (redact or block), prompt injection guard (warn or block, custom patterns), role-based access and a tamper-evident audit log.
+**Security:** optional PII and secrets guard, off by default (redact or block), prompt injection guard (warn or block, custom patterns), role-based access and a tamper-evident audit log.
 
-**Visibility:** request inspector (model, status, latency, tokens, cost, never prompts), spend by tag, customer and user, alerts to Slack, Discord, Telegram or any webhook at 80% and 100% of a USD cap and on Loop Guard triggers, and Prometheus `/metrics`.
+**Visibility:** request inspector (model, status, latency, tokens, cost; logs do not store prompts), spend by tag, customer and user, alerts to Slack, Discord, Telegram or any webhook at 80% and 100% of a USD cap and on Loop Guard triggers, and Prometheus `/metrics`. The response cache can store response text for the TTL.
 
 <br/>
 
 ## How it compares
 
 - **Main focus.** RK Gateway: runaway-bill protection for coding agents. LiteLLM: one proxy for 100+ providers. Portkey: routing plus a hosted platform. Helicone: observability plus an AI gateway.
-- **Stops runaway agent loops.** RK Gateway: Loop Guard v2, HTTP 429 for repeated prompts, repeated identical tool calls, runaway context growth and session loops. LiteLLM: budgets, rate limits and a max-iterations cap. Portkey: not a listed built-in. Helicone: rate limits.
-- **Hard USD caps.** RK Gateway: daily, monthly and per-session caps, HTTP 402. LiteLLM: key budgets. Portkey: virtual key or workspace budgets, depending on plan. Helicone: dollar-based rate limits.
-- **Built-in PII redaction.** RK Gateway: yes, no extra service. LiteLLM: Presidio containers. Portkey: paid hosted plans. Helicone: not in the gateway README.
+- **Stops runaway agent loops.** RK Gateway: Loop Guard, HTTP 429 after the fifth repeat, and for repeated identical tool calls, runaway context growth and session loops. LiteLLM: budgets, rate limits and a max-iterations cap. Portkey: not a listed built-in. Helicone: rate limits.
+- **USD caps.** RK Gateway: daily, monthly and per-session caps, HTTP 402, with estimated cost reserved before each request. LiteLLM: key budgets. Portkey: virtual key or workspace budgets, depending on plan. Helicone: dollar-based rate limits.
+- **Built-in PII redaction.** RK Gateway: optional, off by default, no extra service. LiteLLM: Presidio containers. Portkey: paid hosted plans. Helicone: not in the gateway README.
 - **License.** RK Gateway: Elastic License 2.0. LiteLLM: MIT core. Portkey: MIT gateway. Helicone: Apache-2.0, GPLv3 gateway.
 
 Details and sources: [vs LiteLLM](https://rkgateway.dev/vs/litellm), [vs Portkey](https://rkgateway.dev/vs/portkey), [vs Helicone](https://rkgateway.dev/vs/helicone). Migration maps: [Portkey](https://rkgateway.dev/migrate/portkey), [Helicone](https://rkgateway.dev/migrate/helicone). Pick LiteLLM, Portkey or Helicone if you need their provider breadth, hosted observability or an OSI open source license.
@@ -244,13 +257,13 @@ RK Gateway Cloud also has a free plan with 50,000 requests/month and 3 virtual k
 <details>
 <summary><b>Self-hosted: does my data leave my servers?</b></summary>
 <br/>
-No. Prompts, provider keys, virtual keys and request logs stay on your infrastructure. The only outbound calls go to the AI providers you configure.
+No. Prompts, provider keys, virtual keys and request logs stay on your infrastructure. The only outbound calls go to the AI providers you configure. Request logs do not store prompts. If the response cache is on, it can store response text for the cache TTL.
 </details>
 
 <details>
 <summary><b>RK Gateway Cloud: what passes through your servers?</b></summary>
 <br/>
-Your requests pass through api.rkgateway.dev on their way to your provider. We store request metadata (time, model, tokens, cost), never prompt or response text in logs, and your provider keys encrypted. Details are in the <a href="https://rkgateway.dev/privacy">Privacy Policy</a>.
+Your requests pass through api.rkgateway.dev on their way to your provider. We store request metadata (time, model, tokens, cost). Request logs do not store prompts. The response cache can store response text for the cache TTL. Provider keys are stored encrypted. Details are in the <a href="https://rkgateway.dev/privacy">Privacy Policy</a>.
 </details>
 
 <details>
@@ -262,7 +275,7 @@ The gateway in the Docker images is licensed under the <a href="LICENSE">Elastic
 <details>
 <summary><b>What does a license key unlock?</b></summary>
 <br/>
-A Pro key unlocks multi-organization workspaces for up to 5 organizations on self-hosted deployments. A Team key unlocks up to 100 organizations and audit log export on self-hosted deployments. Routing, cache, Loop Guard, PII guard and budgets are already in Self-Hosted Free.
+A Pro key unlocks multi-organization workspaces for up to 5 organizations on self-hosted deployments. A Team key unlocks up to 100 organizations and audit log export on self-hosted deployments. Routing, cache, Loop Guard, optional PII guard and budgets are already in Self-Hosted Free. The PII guard is off by default.
 </details>
 
 <details>
@@ -275,9 +288,11 @@ Yes. RK Gateway does not resell model usage. Requests go out with your own OpenR
 
 ## Links
 
+- Website: [rkgateway.dev](https://rkgateway.dev)
 - Docs: [rkgateway.dev/docs](https://rkgateway.dev/docs)
 - Quickstart: [rkgateway.dev/docs/quickstart](https://rkgateway.dev/docs/quickstart)
 - Codex and Responses: [rkgateway.dev/docs/responses](https://rkgateway.dev/docs/responses)
+- Pricing: [rkgateway.dev/pricing](https://rkgateway.dev/pricing)
 - Migrate from Portkey: [rkgateway.dev/migrate/portkey](https://rkgateway.dev/migrate/portkey)
 - Migrate from Helicone: [rkgateway.dev/migrate/helicone](https://rkgateway.dev/migrate/helicone)
 - Guides: [rkgateway.dev/guides](https://rkgateway.dev/guides)
@@ -292,7 +307,7 @@ Yes. RK Gateway does not resell model usage. Requests go out with your own OpenR
 
 ## License
 
-RK Gateway is licensed under the [Elastic License 2.0](LICENSE). Licensor: Rei Kappel.
+RK Gateway is licensed under the [Elastic License 2.0](LICENSE). Licensor: Rei Kappel. RK Gateway is not open source software.
 
 <div align="center">
 <br/>
