@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.10.0 (2027-01-02)
+
+- **Runaway-bill protection.** Hard daily, monthly and per-session USD caps reject a request that would pass a key or workspace budget with HTTP 402, before the provider call. Session caps use `X-RK-Session`.
+- **Loop Guard v2.** HTTP 429 now covers repeated prompts, repeated identical tool calls, runaway context growth and session loops.
+- **Codex via `/v1/responses`.** Codex and other Responses clients can point at the gateway with `wire_api = "responses"`. Docs: [rkgateway.dev/docs/responses](https://rkgateway.dev/docs/responses).
+- **Cost attribution.** Agencies can attribute spend with `X-RK-Tags`, `X-RK-Customer` and `X-RK-User`.
+- **Streaming response cache.** Exact-match cache hits can replay as SSE. `X-RK-Cache` reports HIT or MISS, including streaming requests.
+- **Honest routing range.** Public docs report about 9% savings on the 500-request heavy coding benchmark and up to about 62% on the older 50-request synthetic mock. See [rk-gateway-bench](https://github.com/ReiKappel/rk-gateway-bench) and [rkgateway.dev/calculator](https://rkgateway.dev/calculator).
+- **Docs and migration pages.** Current setup lives at [rkgateway.dev/docs](https://rkgateway.dev/docs). Migration maps: [Portkey](https://rkgateway.dev/migrate/portkey) and [Helicone](https://rkgateway.dev/migrate/helicone).
+
 ## 1.9.3 (2027-01-01)
 
 - **Pro to Team upgrade.** Upgrading from Pro to Team now switches your existing subscription in place. You pay only the prorated difference, and your organization never drops to Free in between.
